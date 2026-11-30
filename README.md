@@ -93,6 +93,10 @@ Or without Git: `npm run build && npx wrangler pages deploy dist --project-name 
 
 Issues and pull requests are welcome, especially sample (anonymised) exports in formats the parser doesn't handle yet. Please never post real policies, vault ids or user ids publicly.
 
+## Disclaimer
+
+**Disclaimer:** This is an independent, free tool for testing and education only. Results are a simulation and may not match how Fireblocks evaluates your policy. Do not rely on it for production, security or compliance decisions. Always verify your policy in Fireblocks before use. Provided “as is” under the [MIT licence](https://github.com/tap-sandbox/tap-policy-simulator/blob/main/LICENSE), with no warranty of any kind; the authors accept no liability for any loss or damage arising from its use. Not affiliated with or endorsed by Fireblocks.
+
 ## License
 
 [MIT](LICENSE) © 2026 tap-sandbox

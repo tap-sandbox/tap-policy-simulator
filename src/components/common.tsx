@@ -54,10 +54,39 @@ export function Modal({ title, onClose, children, footer, wide }: { title: strin
   );
 }
 
+const LICENSE_URL = 'https://github.com/tap-sandbox/tap-policy-simulator/blob/main/LICENSE';
+
+function CalloutIcon({ kind }: { kind: 'warn' | 'info' }) {
+  if (kind === 'warn') {
+    return (
+      <svg className="callout-icon" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
+        <path fill="currentColor" d="M8.9 1.7a1 1 0 0 0-1.8 0L1.2 13.1A1 1 0 0 0 2.1 14.5h11.8a1 1 0 0 0 .9-1.4L8.9 1.7zM8 6.2a.7.7 0 0 1 .7.7v3.2a.7.7 0 1 1-1.4 0V6.9A.7.7 0 0 1 8 6.2zm0 6.5a.8.8 0 1 1 0-1.6.8.8 0 0 1 0 1.6z" />
+      </svg>
+    );
+  }
+  return (
+    <svg className="callout-icon" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
+      <path fill="currentColor" d="M8 1.4a6.6 6.6 0 1 0 0 13.2A6.6 6.6 0 0 0 8 1.4zM7.2 7.1a.8.8 0 0 1 1.6 0V11a.8.8 0 1 1-1.6 0V7.1zM8 4.3a.85.85 0 1 1 0 1.7.85.85 0 0 1 0-1.7z" />
+    </svg>
+  );
+}
+
+export function Disclaimer() {
+  return (
+    <aside className="callout callout-warn" role="note">
+      <CalloutIcon kind="warn" />
+      <p>
+        <strong>Disclaimer:</strong> This is an independent, free tool for testing and education only. Results are a simulation and may not match how Fireblocks evaluates your policy. Do not rely on it for production, security or compliance decisions. Always verify your policy in Fireblocks before use. Provided “as is” under the <a href={LICENSE_URL}>MIT licence</a>, with no warranty of any kind; the authors accept no liability for any loss or damage arising from its use. Not affiliated with or endorsed by Fireblocks.
+      </p>
+    </aside>
+  );
+}
+
 export function ScopeNotice() {
   return (
-    <p className="scope">
-      Tests standard transfers. Smart-contract calls, message signing and time-based limits are not simulated.
-    </p>
+    <aside className="callout callout-info" role="note">
+      <CalloutIcon kind="info" />
+      <p>Tests standard transfers. Smart-contract calls, message signing and time-based limits are not simulated.</p>
+    </aside>
   );
 }

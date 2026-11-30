@@ -188,6 +188,8 @@ export function TesterTab({ policy, tx, setTx, label, hint, step }: { policy: Po
           )}
         </div>
 
+        <div className="result-col">
+        <ScopeNotice />
         <div className="card result" aria-live="polite">
           <div className={`result-head out-${outcomeKind(result.outcome)}`}>
             <div className="result-kicker">Result</div>
@@ -207,8 +209,8 @@ export function TesterTab({ policy, tx, setTx, label, hint, step }: { policy: Po
           ) : null}
           <Trace result={result} rules={policy.rules} tx={tx} />
         </div>
+        </div>
       </div>
-      <ScopeNotice />
     </section>
   );
 }

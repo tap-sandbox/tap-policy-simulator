@@ -8,7 +8,7 @@ import { GapsTab } from './components/GapsTab';
 import { HelpContent } from './components/HelpTab';
 import { RulesTab } from './components/RulesTab';
 import { TesterTab } from './components/TesterTab';
-import { Modal } from './components/common';
+import { Disclaimer, Modal } from './components/common';
 import { ExportHelp, LoadPanel } from './components/LoadPanel';
 
 type Tab = 'test' | 'gaps' | 'rules' | 'bulk';
@@ -159,6 +159,7 @@ export default function App() {
         {tab === 'bulk' && <BulkTab policy={policy} rows={bulk} setRows={setBulk} label={label} replay={replay} />}
       </main>
 
+      <Disclaimer />
       <footer>
         <p>Runs entirely in your browser. Nothing is uploaded. Independent tool, not affiliated with or endorsed by Fireblocks. No warranty.</p>
         <p>

@@ -63,6 +63,8 @@ export function GapsTab({ policy, report, run, label, replay, step }: { policy: 
         </details>
       </div>
 
+      <ScopeNotice />
+
       {report && (
         <>
           <div className="summary-bar">
@@ -117,7 +119,6 @@ export function GapsTab({ policy, report, run, label, replay, step }: { policy: 
         </>
       )}
       {!report && <div className="empty">Press <strong>Find gaps</strong> to analyse the loaded policy. Nothing leaves your browser.</div>}
-      <ScopeNotice />
     </section>
   );
 }

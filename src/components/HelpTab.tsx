@@ -1,6 +1,9 @@
+import { Disclaimer } from './common';
+
 export function HelpContent() {
   return (
     <section className="help">
+      <Disclaimer />
       <div className="help-grid">
         <div className="help-item">
           <h3>1. Load a policy</h3>

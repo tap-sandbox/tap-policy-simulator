@@ -77,7 +77,17 @@ main { padding-top: var(--s5); min-height: 50vh; }
 .section-head h2 { font-size: 17px; margin-bottom: 2px; }
 .section-head p { max-width: 760px; }
 .hint { margin-top: var(--s2); font-size: 13px; color: var(--ink-2); }
-.scope { margin-top: var(--s5); font-size: 12.5px; color: var(--muted); }
+.callout { display: flex; gap: 10px; align-items: flex-start; margin-top: var(--s4); padding: 10px 12px; border: 1px solid var(--line-2); border-radius: var(--r); background: #f6f5f1; color: var(--ink-2); font-size: 12.5px; line-height: 1.5; }
+.callout p { margin: 0; }
+.callout a { color: inherit; font-weight: 550; text-underline-offset: 2px; }
+.callout-icon { flex: none; margin-top: 2px; }
+.callout-warn { background: #f7f2e5; border-color: #e4d7b8; color: #3f3828; }
+.callout-warn .callout-icon { color: #85631c; }
+.callout-info { background: #f4f4f0; border-color: #d9d9d2; }
+.callout-info .callout-icon { color: #5c5c56; }
+.result-col { display: flex; flex-direction: column; gap: var(--s3); min-width: 0; }
+.result-col .callout { margin-top: 0; }
+.help > .callout { margin-top: 0; margin-bottom: var(--s4); }
 .empty { padding: var(--s6); text-align: center; color: var(--muted); border: 1px dashed var(--line-2); border-radius: var(--r); margin-top: var(--s3); }
 
 /* Controls */
