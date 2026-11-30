@@ -57,7 +57,7 @@ export function Modal({ title, onClose, children, footer, wide }: { title: strin
 export function ScopeNotice() {
   return (
     <p className="scope">
-      Plain transfers only. Contract calls, raw signing, typed messages and velocity limits are marked “not simulated” rather than guessed.
+      Tests standard transfers. Smart-contract calls, message signing and time-based limits are not simulated.
     </p>
   );
 }

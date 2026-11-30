@@ -1,5 +1,5 @@
 import { useMemo, type ReactNode } from 'react';
-import { outcomeLabel, assetChoices, buildDomain, describeEndpoint, endpointKey, evaluate, fmtAmount, ONE_TIME, OTHER_VAULT, UNKNOWN_INITIATOR, UNLISTED_ASSET, WHITELISTED_EXTERNAL, type Endpoint, type Policy, type Transaction } from '../engine';
+import { outcomeLabel, assetChoices, buildDomain, describeEndpoint, endpointKey, evaluate, fmtAmount, ONE_TIME, OTHER_VAULT, UNKNOWN_INITIATOR, UNLISTED_ASSET, WHITELISTED_EXTERNAL, type Endpoint, type EvalResult, type Policy, type Rule, type Transaction } from '../engine';
 import { ComboBox, type ComboGroup } from './ComboBox';
 import { ActionBadge, Label, ScopeNotice, amountRange, endpoints, listOrAny, outcomeKind } from './common';
 
@@ -64,6 +64,47 @@ function EndpointPicker({ value, options, onChange, label, idLabel }: { value: E
         </div>
       )}
     </div>
+  );
+}
+
+function traceSummary(result: EvalResult): string | null {
+  if (result.ruleIndex < 0) return result.checks.length ? 'No rule matched, blocked by default' : null;
+  if (result.ruleIndex === 0) return null;
+  if (result.ruleIndex === 1) return 'Rule 1 did not match';
+  return `Rules 1–${result.ruleIndex} did not match`;
+}
+
+function Trace({ result, rules, tx }: { result: EvalResult; rules: Rule[]; tx: Transaction }) {
+  const missed = result.checks.filter((c) => !c.matched);
+  const later = result.ruleIndex >= 0 && result.ruleIndex < rules.length - 1;
+  const summary = traceSummary(result);
+  const notes = result.notes.filter((n) => !n.startsWith('No rule matched'));
+  if (!summary && missed.length === 0 && !later && notes.length === 0) return null;
+  const key = `${tx.initiator}|${endpointKey(tx.source)}|${endpointKey(tx.destination)}|${tx.dstAddressType}|${tx.asset}|${tx.amount}|${tx.txType}`;
+  return (
+    <>
+      {notes.length > 0 && <ul className="notes">{notes.map((n, i) => <li key={i}>{n}</li>)}</ul>}
+      {summary && <p className="trace-summary">{summary}</p>}
+      {(missed.length > 0 || later) && (
+        <details className="trace-details" key={key}>
+          <summary>Show details</summary>
+          <ol className="trace">
+            {missed.map((c) => (
+              <li key={c.ruleIndex} className={c.skipped ? 'skip' : 'miss'}>
+                <span className="mark">{c.skipped ? '–' : '✗'}</span>
+                <div>
+                  <strong>Rule {c.ruleIndex + 1}</strong> {rules[c.ruleIndex].name}
+                  {c.reasons.length > 0 && <ul className="reasons">{c.reasons.map((r, i) => <li key={i}>{r}</li>)}</ul>}
+                </div>
+              </li>
+            ))}
+            {later && (
+              <li className="skip"><span className="mark">·</span><div className="small muted">Rules {result.ruleIndex + 2}–{rules.length} are not evaluated (first match wins).</div></li>
+            )}
+          </ol>
+        </details>
+      )}
+    </>
   );
 }
 
@@ -164,30 +205,7 @@ export function TesterTab({ policy, tx, setTx, label, hint, step }: { policy: Po
               </div>
             </div>
           ) : null}
-          {result.notes.length > 0 && (
-            <ul className="notes">{result.notes.map((n, i) => <li key={i}>{n}</li>)}</ul>
-          )}
-          {result.checks.length > 0 && (
-            <>
-              <h4>Evaluation trace</h4>
-              <ol className="trace">
-                {result.checks.map((c) => (
-                  <li key={c.ruleIndex} className={c.matched ? 'hit' : c.skipped ? 'skip' : 'miss'}>
-                    <span className="mark">{c.matched ? '✓' : c.skipped ? '–' : '✗'}</span>
-                    <div>
-                      <strong>Rule {c.ruleIndex + 1}</strong> {policy.rules[c.ruleIndex].name}
-                      {c.matched ? <div className="small ok">Matched: this rule decides the transaction.</div> : (
-                        <ul className="reasons">{c.reasons.map((r, i) => <li key={i}>{r}</li>)}</ul>
-                      )}
-                    </div>
-                  </li>
-                ))}
-                {result.ruleIndex >= 0 && result.ruleIndex < policy.rules.length - 1 && (
-                  <li className="skip"><span className="mark">·</span><div className="small muted">Rules {result.ruleIndex + 2}–{policy.rules.length} are not evaluated (first match wins).</div></li>
-                )}
-              </ol>
-            </>
-          )}
+          <Trace result={result} rules={policy.rules} tx={tx} />
         </div>
       </div>
       <ScopeNotice />

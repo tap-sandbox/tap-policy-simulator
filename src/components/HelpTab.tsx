@@ -41,7 +41,7 @@ export function HelpContent() {
           <h3>Privacy and limits</h3>
           <ul>
             <li>Everything runs in your browser. The page makes no network requests after it loads (enforced by a strict Content-Security-Policy), has no analytics and stores nothing. Reloading the page discards your data.</li>
-            <li>Not simulated: contract calls, raw signing, typed messages, staking and other non-transfer types, velocity / time-window limits, designated signers, tags, AML / travel-rule screening and exchange order policies.</li>
+            <li>Tests standard transfers. Smart-contract calls, message signing and time-based limits are not simulated.</li>
             <li>This is a planning aid. Always confirm behaviour in your Fireblocks workspace (for example in a sandbox) before relying on a policy.</li>
           </ul>
         </div>

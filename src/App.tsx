@@ -169,8 +169,6 @@ export default function App() {
           <a href="./sample-policy.json" download>Sample policy</a>
           <span className="sep">·</span>
           <a href="./tap-rules-template.xlsx" download>Rules template</a>
-          <span className="sep">·</span>
-          MIT licence
         </p>
       </footer>
 
