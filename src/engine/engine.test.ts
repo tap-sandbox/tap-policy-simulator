@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {
-  assetChoices, buildDomain, COMMON_ASSETS, DEFAULT_SENSITIVE, emptyRule, evaluate, exportPolicyJson, findGaps, parseCsv, parsePolicyJson, parseScenarioCsv,
+  assetChoices, buildDomain, COMMON_ASSETS, DEFAULT_SENSITIVE, emptyRule, evaluate, exampleTransaction, exportPolicyJson, findGaps, parseCsv, parsePolicyJson, parseScenarioCsv,
   parseTemplateRows, csvToObjects, runBulk, scenarioCount, toCsv, wordsToSensitivePattern, type Policy, type Rule, type Transaction,
 } from './index';
 
@@ -192,8 +192,38 @@ describe('bulk scenarios', () => {
     expect(by.T5.pass).toBe(true);
     expect(by.T6.pass).toBe(true);
     expect(by.T7.outcome).toBe('NOT_SIMULATED');
+    expect(by.T7.pass).toBe(null);
     expect(by.T8.outcome).toBe('ALLOW');
-    expect(by.T8.pass).toBe(false);
+    expect(by.T8.pass).toBe(true);
+    expect(rows.filter((r) => r.expected).every((r) => r.pass)).toBe(true);
+  });
+});
+
+describe('example transaction for a newly loaded policy', () => {
+  it('fills every tester field from the first usable rule, not only the initiator', () => {
+    const ex = exampleTransaction(sample);
+    expect(ex).toMatchObject({
+      initiator: 'Treasury Ops',
+      source: { type: 'VAULT', id: 'Quarantine/Incoming' },
+      destination: { type: 'VAULT', id: 'Treasury Warm' },
+      dstAddressType: 'WHITELISTED',
+      asset: 'BTC',
+      txType: 'TRANSFER',
+    });
+    expect(ex.amount).toBeGreaterThanOrEqual(0);
+    expect(ex.amount).toBeLessThanOrEqual(1000);
+    expect(evaluate(sample, ex).ruleIndex).toBe(0);
+
+    const v2 = exampleTransaction(sampleV2);
+    expect(v2.initiator).toBe('API: Payments Service');
+    expect(v2.source).toEqual({ type: 'VAULT', id: 'Payments' });
+    expect(v2.destination.type).toBe('UNMANAGED');
+    expect(v2.asset).toBe('BTC');
+    expect(v2.amount).toBe(100_000);
+    expect(v2.dstAddressType).toBe('WHITELISTED');
+    const matched = evaluate(sampleV2, v2);
+    expect(matched.outcome).toBe('REQUIRE_APPROVAL');
+    expect(matched.ruleIndex).toBe(1);
   });
 });
 

@@ -76,7 +76,7 @@ export function Disclaimer() {
     <aside className="callout callout-warn" role="note">
       <CalloutIcon kind="warn" />
       <p>
-        <strong>Disclaimer:</strong> This is an independent, free tool for testing and education only. Results are a simulation and may not match how Fireblocks evaluates your policy. Do not rely on it for production, security or compliance decisions. Always verify your policy in Fireblocks before use. Provided “as is” under the <a href={LICENSE_URL}>MIT licence</a>, with no warranty of any kind; the authors accept no liability for any loss or damage arising from its use. Not affiliated with or endorsed by Fireblocks.
+        <strong>Disclaimer:</strong> This is an independent, free tool for testing and education only. Results are a simulation and may not match how Fireblocks evaluates your policy. Do not rely on it for production, security or compliance decisions. Always verify your policy in Fireblocks before use. Provided “as is” under the <a href={LICENSE_URL} target="_blank" rel="noopener noreferrer">MIT licence</a>, with no warranty of any kind; the authors accept no liability for any loss or damage arising from its use. Not affiliated with or endorsed by Fireblocks.
       </p>
     </aside>
   );

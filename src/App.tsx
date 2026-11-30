@@ -1,7 +1,7 @@
 import { useCallback, useRef, useState } from 'react';
 import sampleText from '../public/sample-policy.json?raw';
 import sampleV2Text from '../public/sample-policy-v2.json?raw';
-import { exportPolicyJson, findGaps, finalize, parsePolicyJson, type BulkRow, type GapReport, type Policy, type Transaction } from './engine';
+import { exampleTransaction, exportPolicyJson, findGaps, finalize, parsePolicyJson, type BulkRow, type GapReport, type Policy, type Transaction } from './engine';
 import { download, readPolicyFile } from './files';
 import { BulkTab } from './components/BulkTab';
 import { GapsTab } from './components/GapsTab';
@@ -59,8 +59,7 @@ export default function App() {
     setLoadError('');
     setPolicyOpen(false);
     setPasteText('');
-    const first = p.rules.find((r) => r.txType === 'TRANSFER');
-    if (first) setTx((t) => ({ ...t, initiator: first.initiators.find((i) => i !== '*') ?? '(unknown initiator)' }));
+    setTx(exampleTransaction(p));
   };
   const setPolicy = (p: Policy) => {
     setPolicyRaw(finalize({ ...p, warnings: p.warnings.filter((w) => !/rule\(s\)|mixed amount|NATIVE amounts|no rules/.test(w)) }));

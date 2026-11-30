@@ -1,4 +1,4 @@
-import { type Endpoint, type Policy, type Transaction } from './types';
+import { type Endpoint, type Policy, type Rule, type Transaction } from './types';
 import { endpointKey, isAny } from './util';
 
 /** Catch-all values used by the tester and the gap finder. */
@@ -90,6 +90,62 @@ export function buildDomain(policy: Policy): Domain {
     amounts: [...amounts].sort((a, b) => a - b),
     large,
   };
+}
+
+/** A concrete account a tester can send, taken from one rule endpoint. */
+function exampleEndpoint(e: Endpoint): Endpoint | null {
+  if (e.type === 'TAG') return null;
+  if (isAny(e.type) && isAny(e.id)) return null;
+  if (e.type === 'ONE_TIME_ADDRESS' || e.type === 'ONE_TIME') return { ...ONE_TIME };
+  if (e.type === 'EXTERNAL' || e.type === 'GLOBAL_WHITELIST') {
+    return isAny(e.id) ? { ...WHITELISTED_EXTERNAL } : { type: 'UNMANAGED', id: e.id, subType: 'EXTERNAL' };
+  }
+  if (e.type === 'INTERNAL' || isAny(e.type)) {
+    return isAny(e.id) ? { type: 'VAULT', id: 'Vault' } : { type: 'VAULT', id: e.id };
+  }
+  if (isAny(e.id)) {
+    if (e.type === 'VAULT') return { type: 'VAULT', id: 'Vault' };
+    if (e.type === 'UNMANAGED') return { ...WHITELISTED_EXTERNAL };
+    return { type: e.type, id: `(other ${e.type.toLowerCase().replace(/_/g, ' ')})` };
+  }
+  return { type: e.type, id: e.id, ...(e.subType && !isAny(e.subType) ? { subType: e.subType } : {}) };
+}
+
+function exampleAmount(rule: Rule): number {
+  const min = rule.amountMin;
+  const max = rule.amountMax;
+  if (max !== null && min > max) return min;
+  if (min > 0) return min;
+  if (max !== null) return Math.min(1000, max);
+  return 1000;
+}
+
+/**
+ * A complete test transaction drawn from the policy, so loading a file replaces
+ * every tester field (not only the initiator) with something that rule can match.
+ */
+export function exampleTransaction(policy: Policy): Transaction {
+  const rules = policy.rules.filter((r) => !r.disabled && r.txType === 'TRANSFER');
+  const rule = rules.find((r) => r.action !== 'BLOCK') ?? rules[0];
+  if (!rule) {
+    return {
+      initiator: UNKNOWN_INITIATOR,
+      source: { type: 'VAULT', id: 'Vault' },
+      destination: { ...WHITELISTED_EXTERNAL },
+      dstAddressType: 'WHITELISTED',
+      asset: 'BTC',
+      amount: 1000,
+      txType: 'TRANSFER',
+    };
+  }
+  const initiator = rule.initiators.find((i) => !isAny(i)) ?? UNKNOWN_INITIATOR;
+  const source = rule.sources.map(exampleEndpoint).find((e): e is Endpoint => e !== null) ?? { type: 'VAULT', id: 'Vault' };
+  const destination = rule.destinations.map(exampleEndpoint).find((e) => e && endpointKey(e) !== endpointKey(source))
+    ?? rule.destinations.map(exampleEndpoint).find((e): e is Endpoint => e !== null)
+    ?? { ...WHITELISTED_EXTERNAL };
+  const asset = rule.assets.find((a) => !isAny(a)) ?? 'BTC';
+  const dstAddressType = rule.dstAddressType === 'ONE_TIME' || destination.type === 'ONE_TIME_ADDRESS' ? 'ONE_TIME' : 'WHITELISTED';
+  return { initiator, source, destination, dstAddressType, asset, amount: exampleAmount(rule), txType: 'TRANSFER' };
 }
 
 export function scenarioCount(d: Domain): number {

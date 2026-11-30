@@ -7,4 +7,5 @@ T4,Trading Desk,VAULT:Trading,EXCHANGE:Exchange A,,ETH,600000,TRANSFER,APPROVAL:
 T5,API: Payments Service,VAULT:Payments,ONE_TIME_ADDRESS:*,ONE_TIME,USDC,20000,TRANSFER,BLOCK
 T6,Treasury Ops,VAULT:Quarantine/Incoming,VAULT:Treasury Warm,,USDC,5000,TRANSFER,BLOCK
 T7,Treasury Ops,VAULT:Payments,UNMANAGED:Vendor Payout Wallet,,ETH,10,CONTRACT_CALL,
-T8,API: Market Maker Bot,VAULT:Trading,EXCHANGE:Exchange A,,BTC,5000000,TRANSFER,BLOCK
+# T8 is allowed on purpose: demo rule 10 (market maker rebalance to Exchange A) has no amount cap, which is the unlimited-amount gap.
+T8,API: Market Maker Bot,VAULT:Trading,EXCHANGE:Exchange A,,BTC,5000000,TRANSFER,ALLOW

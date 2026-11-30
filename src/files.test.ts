@@ -21,4 +21,10 @@ describe('policy file upload', () => {
   it('reports a clear error for a non-policy file', async () => {
     await expect(readPolicyFile(new File(['{"hello":1}'], 'x.json'))).rejects.toThrow(/rules/);
   });
+  it('rejects an empty, whitespace-only, or zero-rule upload', async () => {
+    await expect(readPolicyFile(new File([], 'empty.json'))).rejects.toThrow(/empty or has no rules/);
+    await expect(readPolicyFile(new File([' \n\t '], 'blank.json'))).rejects.toThrow(/empty or has no rules/);
+    await expect(readPolicyFile(new File(['{"rules":[]}'], 'empty.json'))).rejects.toThrow(/empty or has no rules/);
+    await expect(readPolicyFile(new File(['name,initiators\n'], 'rules.csv'))).rejects.toThrow(/empty or has no rules/);
+  });
 });

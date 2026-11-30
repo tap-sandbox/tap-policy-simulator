@@ -96,6 +96,11 @@ export function ComboBox({
           setQuery(null);
           setOpen(true);
         }}
+        onClick={() => {
+          // A second click while the field is already focused does not fire focus again.
+          setQuery(null);
+          setOpen(true);
+        }}
         onChange={(e) => {
           setQuery(e.target.value);
           setOpen(true);
