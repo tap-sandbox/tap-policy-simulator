@@ -1,6 +1,6 @@
 name,initiators,sources,destinations,dst_address_type,assets,currency,min_amount,max_amount,action,approvals,approvers,tx_type,period_sec
-# Lists use | as separator. Accounts are TYPE:id (VAULT:Treasury-Vault) or * for any. Types: VAULT EXCHANGE UNMANAGED ONE_TIME_ADDRESS NETWORK_CONNECTION FIAT_ACCOUNT. Leave max_amount empty for no limit. action = ALLOW / BLOCK / REQUIRE_APPROVAL. Lines starting with # are ignored.,,,,,,,,,,,,,
-Large withdrawals,Ops-Team,VAULT:Hot-Wallet,UNMANAGED:*,WHITELISTED,BTC|ETH,USD,10000,,REQUIRE_APPROVAL,2,Security-Officers,TRANSFER,
-Small withdrawals,Ops-Team,VAULT:Hot-Wallet,UNMANAGED:*,WHITELISTED,BTC|ETH,USD,0,9999.99,ALLOW,0,,TRANSFER,
-Treasury to hot wallet,Treasury-Team,VAULT:Treasury-Vault,VAULT:Hot-Wallet,*,*,USD,0,,REQUIRE_APPROVAL,2,Security-Officers,TRANSFER,
+# Lists use | as separator. Accounts are TYPE:id (VAULT:Treasury Warm) or * for any. Types: VAULT EXCHANGE UNMANAGED ONE_TIME_ADDRESS NETWORK_CONNECTION FIAT_ACCOUNT. Leave max_amount empty for no limit. action = ALLOW / BLOCK / REQUIRE_APPROVAL. Lines starting with # are ignored.,,,,,,,,,,,,,
+Large client withdrawals,API: Payments Service,VAULT:Payments|VAULT:Client Omnibus,UNMANAGED:Vendor Payout Wallet|UNMANAGED:Partner Settlement Wallet,WHITELISTED,BTC|ETH|USDT_ERC20|USDC|SOL|MATIC_POLYGON|XRP|LTC|TRX_USDT,USD,100000,,REQUIRE_APPROVAL,2,Finance Approvers,TRANSFER,
+Small client withdrawals,API: Payments Service,VAULT:Payments|VAULT:Client Omnibus,UNMANAGED:Vendor Payout Wallet|UNMANAGED:Partner Settlement Wallet,WHITELISTED,BTC|ETH|USDT_ERC20|USDC|SOL|MATIC_POLYGON|XRP|LTC|TRX_USDT,USD,0,24999.99,ALLOW,0,,TRANSFER,
+Cold storage withdrawal to treasury,Treasury Ops|Finance Approvers,VAULT:Cold Storage,VAULT:Treasury Warm|VAULT:Treasury Hot,*,BTC|ETH|USDT_ERC20|USDC|SOL|MATIC_POLYGON|XRP|LTC|TRX_USDT,USD,0,,REQUIRE_APPROVAL,3,Finance Approvers,TRANSFER,
 Block one-time addresses,*,*,ONE_TIME_ADDRESS:*,ONE_TIME,*,USD,0,,BLOCK,0,,TRANSFER,

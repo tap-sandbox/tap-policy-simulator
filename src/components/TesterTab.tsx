@@ -1,24 +1,54 @@
 import { useMemo, type ReactNode } from 'react';
-import { outcomeLabel, buildDomain, describeEndpoint, endpointKey, evaluate, fmtAmount, type Endpoint, type Policy, type Transaction } from '../engine';
+import { outcomeLabel, assetChoices, buildDomain, describeEndpoint, endpointKey, evaluate, fmtAmount, ONE_TIME, OTHER_VAULT, UNKNOWN_INITIATOR, UNLISTED_ASSET, WHITELISTED_EXTERNAL, type Endpoint, type Policy, type Transaction } from '../engine';
+import { ComboBox, type ComboGroup } from './ComboBox';
 import { ActionBadge, Label, ScopeNotice, amountRange, endpoints, listOrAny, outcomeKind } from './common';
 
 const TYPES = ['VAULT', 'UNMANAGED', 'EXCHANGE', 'ONE_TIME_ADDRESS', 'NETWORK_CONNECTION', 'FIAT_ACCOUNT'];
 const TX_TYPES = ['TRANSFER', 'CONTRACT_CALL', 'RAW', 'TYPED_MESSAGE', 'APPROVE', 'MINT', 'BURN', 'STAKE'];
 
+const catchAllLabel = (e: Endpoint): string | null => {
+  const key = endpointKey(e);
+  if (key === endpointKey(OTHER_VAULT)) return 'Other / unknown';
+  if (key === endpointKey(WHITELISTED_EXTERNAL)) return 'Whitelisted external address';
+  if (key === endpointKey(ONE_TIME)) return 'One-time address';
+  if (e.id.startsWith('(')) return describeEndpoint(e);
+  return null;
+};
+
 function EndpointPicker({ value, options, onChange, label, idLabel }: { value: Endpoint; options: Endpoint[]; onChange: (e: Endpoint) => void; label: Label; idLabel: string }) {
   const key = endpointKey(value);
   const known = options.some((o) => endpointKey(o) === key);
+  const groups: ComboGroup[] = useMemo(() => {
+    const policy: ComboGroup['options'] = [];
+    const other: ComboGroup['options'] = [];
+    for (const o of options) {
+      // Rules that say "any exchange" also produce a generic "(other …)" probe. The tester already offers Other / unknown, a whitelisted address and a one-time address.
+      if (o.id.startsWith('(other ') && endpointKey(o) !== endpointKey(OTHER_VAULT)) continue;
+      const special = catchAllLabel(o);
+      const opt = { value: endpointKey(o), label: special ?? describeEndpoint(o, label) };
+      if (special) other.push(opt);
+      else policy.push(opt);
+    }
+    other.push({ value: '__custom', label: 'Custom…' });
+    return [
+      { label: 'In your policy', options: policy },
+      { label: 'Other / unknown', options: other },
+    ];
+  }, [options, label]);
   return (
     <div className="picker">
-      <select value={known ? key : '__custom'} onChange={(e) => {
-        if (e.target.value === '__custom') onChange({ type: 'VAULT', id: '' });
-        else onChange(options.find((o) => endpointKey(o) === e.target.value)!);
-      }}>
-        {options.map((o) => (
-          <option key={endpointKey(o)} value={endpointKey(o)}>{describeEndpoint(o, label)}</option>
-        ))}
-        <option value="__custom">Custom…</option>
-      </select>
+      <ComboBox
+        ariaLabel={idLabel}
+        value={known ? key : '__custom'}
+        groups={groups}
+        onChange={(next) => {
+          if (next === '__custom') onChange({ type: 'VAULT', id: '' });
+          else {
+            const found = options.find((o) => endpointKey(o) === next);
+            if (found) onChange(found);
+          }
+        }}
+      />
       {!known && (
         <div className="picker-custom">
           <select value={value.type} onChange={(e) => onChange({ ...value, type: e.target.value })} aria-label={`${idLabel} type`}>
@@ -53,6 +83,17 @@ export function TesterTab({ policy, tx, setTx, label, hint, step }: { policy: Po
   }, [domain, tx.destination]);
   const currencies = [...new Set(policy.rules.map((r) => r.currency))];
   const matched = result.ruleIndex >= 0 ? policy.rules[result.ruleIndex] : null;
+  const initiatorGroups = useMemo<ComboGroup[]>(() => {
+    const named = domain.initiators.filter((i) => i !== UNKNOWN_INITIATOR);
+    return [
+      { label: 'In your policy', options: named.map((i) => ({ value: i, label: label(i) })) },
+      { label: 'Other / unknown', options: [{ value: UNKNOWN_INITIATOR, label: 'Other / unknown' }] },
+    ];
+  }, [domain.initiators, label]);
+  const assetGroups = useMemo<ComboGroup[]>(
+    () => assetChoices(domain.assets.filter((a) => a !== UNLISTED_ASSET)).map((g) => ({ label: g.label, options: g.assets.map((a) => ({ value: a, label: a })) })),
+    [domain.assets],
+  );
 
   return (
     <section>
@@ -67,8 +108,7 @@ export function TesterTab({ policy, tx, setTx, label, hint, step }: { policy: Po
       <div className="tester">
         <div className="card form">
           <label>Initiator
-            <input list="initiators" value={tx.initiator} onChange={(e) => set({ initiator: e.target.value })} />
-            <datalist id="initiators">{domain.initiators.map((i) => <option key={i} value={i}>{label(i)}</option>)}</datalist>
+            <ComboBox allowCustom ariaLabel="Initiator" value={tx.initiator} groups={initiatorGroups} onChange={(initiator) => set({ initiator })} />
           </label>
           <label>Source
             <EndpointPicker value={tx.source} options={srcOptions} onChange={(source) => set({ source })} label={label} idLabel="Source" />
@@ -85,8 +125,8 @@ export function TesterTab({ policy, tx, setTx, label, hint, step }: { policy: Po
           </label>
           <div className="row2">
             <label>Asset
-              <input list="assets" value={tx.asset} onChange={(e) => set({ asset: e.target.value })} />
-              <datalist id="assets">{domain.assets.map((a) => <option key={a} value={a} />)}</datalist>
+              <ComboBox allowCustom ariaLabel="Asset" value={tx.asset} groups={assetGroups} onChange={(asset) => set({ asset })} />
+              <span className="field-help">Assets come from your rules. Type any other Fireblocks asset ID to test it.</span>
             </label>
             <label>Amount ({currencies.length === 1 ? currencies[0] : 'rule currency'})
               <input type="number" min="0" step="any" value={Number.isFinite(tx.amount) ? tx.amount : ''} onChange={(e) => set({ amount: e.target.value === '' ? 0 : Number(e.target.value) })} />

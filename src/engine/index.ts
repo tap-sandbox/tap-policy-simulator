@@ -1,4 +1,5 @@
 export * from './types';
+export * from './assets';
 export * from './util';
 export * from './parse';
 export * from './evaluate';

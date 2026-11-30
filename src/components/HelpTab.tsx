@@ -27,10 +27,10 @@ export function HelpContent() {
           <h3>3. Find gaps: checks</h3>
           <ul>
             <li><strong>Unknown initiator</strong>: an initiator not named anywhere can move funds.</li>
-            <li><strong>Unlimited amount</strong> / <strong>Large amount, no approval</strong>: auto-allowed transfers of any size or above your “large” amount.</li>
+            <li><strong>Unlimited amount</strong> / <strong>Large amount, no approval</strong>: auto-allowed transfers of any size, or at or above the amount you set under Settings (optional). Leave that amount blank to use the lowest amount your policy already sends for approval.</li>
             <li><strong>Single approver</strong>: large transfers released by one approval.</li>
             <li><strong>Broad wildcard</strong>: allow rules from any source to any destination.</li>
-            <li><strong>Quarantine / cold vault</strong>: auto-allowed paths in or out of vaults whose names look restricted.</li>
+            <li><strong>Quarantine / cold vault</strong>: auto-allowed paths in or out of vaults whose names contain one of the words in Settings (optional). The words are matched as plain text, not as a regular expression.</li>
             <li><strong>One-time address</strong>: non-whitelisted destinations auto-allowed.</li>
             <li><strong>Shadowed / unreachable rules</strong>: rules that can never take effect.</li>
             <li><strong>Partial coverage</strong> and <strong>uncovered routes</strong>: paths that fall to the default block (info, often intended).</li>

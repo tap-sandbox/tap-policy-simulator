@@ -7,7 +7,7 @@ const file = (path: string, name: string) => new File([readFileSync(new URL(`../
 describe('policy file upload', () => {
   it('reads a Fireblocks JSON export', async () => {
     const p = await readPolicyFile(file('sample-policy-v2.json', 'export.json'));
-    expect(p.rules).toHaveLength(3);
+    expect(p.rules).toHaveLength(4);
     expect(p.sourceFormat).toMatch(/V2/);
   });
   it('reads the CSV template', async () => {

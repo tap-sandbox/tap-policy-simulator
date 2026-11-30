@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { defaultHighAmount, describeEndpoint, DEFAULT_SENSITIVE, fmtAmount, SEVERITIES, toCsv, type GapReport, type Policy, type Severity, type Transaction } from '../engine';
+import { defaultHighAmount, describeEndpoint, DEFAULT_SENSITIVE_WORDS, fmtAmount, SEVERITIES, toCsv, wordsToSensitivePattern, type GapReport, type Policy, type Severity, type Transaction } from '../engine';
 import { download } from '../files';
 import { Badge, Label, ScopeNotice } from './common';
 
@@ -8,13 +8,13 @@ const SEV_TEXT: Record<Severity, string> = { critical: 'Critical', high: 'High',
 export function GapsTab({ policy, report, run, label, replay, step }: { policy: Policy; report: GapReport | null; run: (high: number, pattern: string) => void; label: Label; replay: (t: Transaction) => void; step?: number }) {
   const suggested = useMemo(() => defaultHighAmount(policy), [policy]);
   const [high, setHigh] = useState<string>('');
-  const [pattern, setPattern] = useState(DEFAULT_SENSITIVE);
+  const [words, setWords] = useState(DEFAULT_SENSITIVE_WORDS);
   const [filter, setFilter] = useState<Severity | 'all'>('all');
   const [busy, setBusy] = useState(false);
   const go = () => {
     setBusy(true);
     setTimeout(() => {
-      run(high.trim() === '' ? suggested : Number(high), pattern);
+      run(high.trim() === '' ? suggested : Number(high), wordsToSensitivePattern(words));
       setBusy(false);
     }, 20);
   };
@@ -44,16 +44,23 @@ export function GapsTab({ policy, report, run, label, replay, step }: { policy: 
           </p>
         </div>
       </div>
-      <div className="card gap-controls">
-        <label>“Large transfer” amount
-          <input type="number" min="0" value={high} placeholder={`${fmtAmount(suggested)} (suggested)`} onChange={(e) => setHigh(e.target.value)} />
-          <span className="small muted">Default: the lowest amount at which your policy already asks for approval.</span>
-        </label>
-        <label>Quarantine / cold vault name pattern (regex)
-          <input value={pattern} onChange={(e) => setPattern(e.target.value)} />
-          <span className="small muted">Vaults whose name matches are checked for auto-allowed paths in and out.</span>
-        </label>
-        <button className="btn primary" onClick={go} disabled={busy || policy.rules.length === 0}>{busy ? 'Running…' : report ? 'Run again' : 'Find gaps'}</button>
+      <div className="gap-actions">
+        <button className="btn primary gap-run" onClick={go} disabled={busy || policy.rules.length === 0}>{busy ? 'Running…' : report ? 'Run again' : 'Find gaps'}</button>
+        <details className="gap-settings">
+          <summary>Settings (optional)</summary>
+          <div className="gap-settings-grid">
+            <label>
+              <span className="gap-label">What counts as a large transfer?</span>
+              <input type="number" min="0" value={high} placeholder={fmtAmount(suggested)} onChange={(e) => setHigh(e.target.value)} />
+              <span className="field-help">Transfers at or above this amount are checked for approval and multiple approvers. Leave blank to use the lowest amount your policy already sends for approval.</span>
+            </label>
+            <label>
+              <span className="gap-label">Words that mark cold or quarantine vaults</span>
+              <input value={words} onChange={(e) => setWords(e.target.value)} spellCheck={false} />
+              <span className="field-help">Vaults whose names contain any of these words are checked for transfers that are allowed without approval.</span>
+            </label>
+          </div>
+        </details>
       </div>
 
       {report && (

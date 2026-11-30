@@ -1,9 +1,10 @@
 id,initiator,source,destination,address_type,asset,amount,tx_type,expected
-"# source/destination = TYPE:id (VAULT:Hot-Wallet, UNMANAGED:Partner-Exchange, ONE_TIME_ADDRESS:*). address_type = WHITELISTED or ONE_TIME (optional). expected = ALLOW / BLOCK / APPROVAL / APPROVAL:2 (optional)."
-T1,Withdrawal-API,VAULT:Hot-Wallet,UNMANAGED:Client-Wallet-A,WHITELISTED,BTC,1500,TRANSFER,ALLOW
-T2,Withdrawal-API,VAULT:Hot-Wallet,UNMANAGED:Client-Wallet-A,WHITELISTED,BTC,75000,TRANSFER,APPROVAL:2
-T3,Withdrawal-API,VAULT:Cold-Storage,UNMANAGED:Client-Wallet-A,WHITELISTED,BTC,100,TRANSFER,BLOCK
-T4,Treasury-Team,VAULT:Treasury-Vault,VAULT:Hot-Wallet,,ETH,600000,TRANSFER,APPROVAL:3
-T5,Ops-Team,VAULT:Hot-Wallet,ONE_TIME_ADDRESS:*,ONE_TIME,USDC_ETH,20000,TRANSFER,APPROVAL:2
-T6,Ops-Team,VAULT:Quarantine-Vault,VAULT:Treasury-Vault,,USDC_ETH,5000,TRANSFER,APPROVAL
-T7,Ops-Team,VAULT:Hot-Wallet,UNMANAGED:Client-Wallet-A,,ETH,10,CONTRACT_CALL,
+"# source/destination = TYPE:id (VAULT:Payments, EXCHANGE:Exchange A, ONE_TIME_ADDRESS:*). address_type = WHITELISTED or ONE_TIME (optional). expected = ALLOW / BLOCK / APPROVAL / APPROVAL:2 (optional). Names below are the made-up demo policy."
+T1,API: Payments Service,VAULT:Payments,UNMANAGED:Vendor Payout Wallet,WHITELISTED,BTC,1500,TRANSFER,ALLOW
+T2,API: Payments Service,VAULT:Payments,UNMANAGED:Vendor Payout Wallet,WHITELISTED,USDT_ERC20,150000,TRANSFER,APPROVAL:2
+T3,Treasury Ops,VAULT:Cold Storage,UNMANAGED:Vendor Payout Wallet,WHITELISTED,BTC,100,TRANSFER,BLOCK
+T4,Trading Desk,VAULT:Trading,EXCHANGE:Exchange A,,ETH,600000,TRANSFER,APPROVAL:2
+T5,API: Payments Service,VAULT:Payments,ONE_TIME_ADDRESS:*,ONE_TIME,USDC,20000,TRANSFER,BLOCK
+T6,Treasury Ops,VAULT:Quarantine/Incoming,VAULT:Treasury Warm,,USDC,5000,TRANSFER,BLOCK
+T7,Treasury Ops,VAULT:Payments,UNMANAGED:Vendor Payout Wallet,,ETH,10,CONTRACT_CALL,
+T8,API: Market Maker Bot,VAULT:Trading,EXCHANGE:Exchange A,,BTC,5000000,TRANSFER,BLOCK

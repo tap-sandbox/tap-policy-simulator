@@ -39,7 +39,23 @@ export interface GapReport {
   outcomeCounts: Record<string, number>;
 }
 
-export const DEFAULT_SENSITIVE = 'quarant|cold|frozen|freez|suspen|escrow|segregat|deep.?storage|offline';
+/** Plain words shown in Find gaps. Matched as case-insensitive substrings of vault names. */
+export const DEFAULT_SENSITIVE_WORDS = 'quarantine, cold, frozen, suspended, escrow, segregated, deep storage, offline';
+
+/**
+ * Turn a comma-separated word list into a regex source. Empty input returns ''
+ * so callers can fall back to {@link DEFAULT_SENSITIVE}. Spaces in a phrase
+ * also match a hyphen ("deep storage" matches "deep-storage").
+ */
+export function wordsToSensitivePattern(input: string): string {
+  const words = input.split(',').map((w) => w.trim()).filter(Boolean);
+  if (!words.length) return '';
+  return words
+    .map((word) => word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\s+/g, '[\\s-]+'))
+    .join('|');
+}
+
+export const DEFAULT_SENSITIVE = wordsToSensitivePattern(DEFAULT_SENSITIVE_WORDS);
 
 /** Default "large transfer" amount: the lowest amount at which the policy itself asks for approvals; else the largest threshold; else 10,000. */
 export function defaultHighAmount(policy: Policy): number {

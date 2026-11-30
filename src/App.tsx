@@ -22,12 +22,12 @@ const TABS: { id: Tab; label: string }[] = [
 const SAMPLE_NAME = 'Sample';
 
 const DEFAULT_TX: Transaction = {
-  initiator: 'Withdrawal-API',
-  source: { type: 'VAULT', id: 'Hot-Wallet' },
-  destination: { type: 'UNMANAGED', id: '(whitelisted external address)', subType: 'EXTERNAL' },
+  initiator: 'API: Payments Service',
+  source: { type: 'VAULT', id: 'Payments' },
+  destination: { type: 'UNMANAGED', id: 'Vendor Payout Wallet', subType: 'EXTERNAL' },
   dstAddressType: 'WHITELISTED',
-  asset: 'BTC',
-  amount: 75000,
+  asset: 'USDT_ERC20',
+  amount: 150000,
   txType: 'TRANSFER',
 };
 

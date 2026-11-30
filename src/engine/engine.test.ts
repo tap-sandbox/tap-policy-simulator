@@ -1,17 +1,19 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {
-  buildDomain, emptyRule, evaluate, exportPolicyJson, findGaps, parseCsv, parsePolicyJson, parseScenarioCsv,
-  parseTemplateRows, csvToObjects, runBulk, scenarioCount, toCsv, type Policy, type Rule, type Transaction,
+  assetChoices, buildDomain, COMMON_ASSETS, DEFAULT_SENSITIVE, emptyRule, evaluate, exportPolicyJson, findGaps, parseCsv, parsePolicyJson, parseScenarioCsv,
+  parseTemplateRows, csvToObjects, runBulk, scenarioCount, toCsv, wordsToSensitivePattern, type Policy, type Rule, type Transaction,
 } from './index';
 
 const sample = parsePolicyJson(readFileSync(new URL('../../public/sample-policy.json', import.meta.url), 'utf8'));
 const sampleV2 = parsePolicyJson(readFileSync(new URL('../../public/sample-policy-v2.json', import.meta.url), 'utf8'));
 
+const ASSETS = ['BTC', 'ETH', 'USDT_ERC20', 'USDC', 'SOL', 'MATIC_POLYGON', 'XRP', 'LTC', 'TRX_USDT'];
+
 const tx = (o: Partial<Transaction>): Transaction => ({
-  initiator: 'Withdrawal-API',
-  source: { type: 'VAULT', id: 'Hot-Wallet' },
-  destination: { type: 'UNMANAGED', id: 'Client-1', subType: 'EXTERNAL' },
+  initiator: 'API: Payments Service',
+  source: { type: 'VAULT', id: 'Payments' },
+  destination: { type: 'UNMANAGED', id: 'Vendor Payout Wallet', subType: 'EXTERNAL' },
   dstAddressType: 'WHITELISTED',
   asset: 'BTC',
   amount: 100,
@@ -24,27 +26,48 @@ describe('parsing', () => {
   it('parses the legacy sample policy', () => {
     expect(sample.rules).toHaveLength(14);
     expect(sample.sourceFormat).toMatch(/legacy/);
-    const r2 = sample.rules[1];
-    expect(r2.action).toBe('REQUIRE_APPROVAL');
-    expect(r2.approvals).toBe(3);
-    expect(r2.initiators).toEqual(['Treasury-Team']);
-    expect(sample.rules[4].approvals).toBe(1); // authorizersCount
-    expect(sample.rules[11].initiators).toEqual(['*']);
-    expect(sample.rules[12].velocity).toBe(true);
-    expect(sample.rules[13].txType).toBe('CONTRACT_CALL');
-    expect(sample.warnings.join(' ')).toMatch(/not simulated/i);
+    expect(sample.rules[0].action).toBe('ALLOW');
+    expect(sample.rules[0].amountMax).toBe(1000);
+    expect(sample.rules[0].sources).toEqual([{ type: 'VAULT', id: 'Quarantine/Incoming' }]);
+    expect(sample.rules[3].action).toBe('REQUIRE_APPROVAL');
+    expect(sample.rules[3].approvals).toBe(3);
+    expect(sample.rules[3].initiators).toEqual(['Treasury Ops', 'Finance Approvers']);
+    expect(sample.rules[7].approvals).toBe(1);
+    expect(sample.rules[8].assets).toEqual(ASSETS);
+    expect(sample.rules[13].action).toBe('BLOCK');
+    expect(sample.rules[13].initiators).toEqual(['*']);
+    expect(sample.warnings).toEqual([]);
   });
 
   it('parses Policy Editor V2 rules', () => {
-    expect(sampleV2.rules).toHaveLength(3);
-    const [a, b, c] = sampleV2.rules;
-    expect(a.assets).toEqual(['BTC', 'ETH']);
-    expect(a.destinations).toEqual([{ type: 'EXTERNAL', id: '*' }]);
-    expect(a.dstAddressType).toBe('WHITELISTED');
-    expect(a.approvals).toBe(2);
-    expect(b.amountMax).toBe(9999.99);
-    expect(c.initiators).toEqual(['*']);
-    expect(c.velocity).toBe(true);
+    expect(sampleV2.rules).toHaveLength(4);
+    const [block, large, medium, small] = sampleV2.rules;
+    expect(block.action).toBe('BLOCK');
+    expect(block.assets).toEqual(ASSETS);
+    expect(block.destinations).toEqual([{ type: 'EXTERNAL', id: '*' }]);
+    expect(block.dstAddressType).toBe('WHITELISTED');
+    expect(large.approvals).toBe(2);
+    expect(medium.approvals).toBe(1);
+    expect(medium.amountMax).toBe(99999.99);
+    expect(small.amountMax).toBe(24999.99);
+    expect(small.action).toBe('ALLOW');
+  });
+
+  it('parses a V2 amountOverTime rule as velocity', () => {
+    const p = parsePolicyJson(JSON.stringify({
+      policy: {
+        rules: [{
+          policyEngineVersion: 'v2', type: 'TRANSFER', initiator: '*',
+          source: { type: ['VAULT'], operator: 'INCLUDES' },
+          destination: { type: ['VAULT'], operator: 'INCLUDES' },
+          amountOverTime: { range: { min: '1000000' }, currency: 'USD', timePeriod: { seconds: '86400' } },
+          verdict: { action: 'ALLOW' },
+        }],
+      },
+    }));
+    expect(p.rules[0].velocity).toBe(true);
+    expect(p.rules[0].initiators).toEqual(['*']);
+    expect(p.warnings.join(' ')).toMatch(/not simulated/i);
   });
 
   it('accepts single srcId/dstId legacy fields, operator string and bare arrays', () => {
@@ -63,8 +86,9 @@ describe('parsing', () => {
   it('parses the CSV template', () => {
     const p = parseTemplateRows(csvToObjects(readFileSync(new URL('../../public/tap-rules-template.csv', import.meta.url), 'utf8')));
     expect(p.rules).toHaveLength(4);
-    expect(p.rules[0].assets).toEqual(['BTC', 'ETH']);
-    expect(p.rules[1].amountMax).toBe(9999.99);
+    expect(p.rules[0].assets).toEqual(ASSETS);
+    expect(p.rules[0].approvals).toBe(2);
+    expect(p.rules[1].amountMax).toBe(24999.99);
     expect(p.rules[3].destinations[0].type).toBe('ONE_TIME_ADDRESS');
   });
 
@@ -86,32 +110,46 @@ describe('parsing', () => {
 
 describe('evaluator', () => {
   it('first match wins, top-down', () => {
-    expect(evaluate(sample, tx({ amount: 49_999 })).outcome).toBe('ALLOW');
-    const big = evaluate(sample, tx({ amount: 50_000 }));
+    expect(evaluate(sample, tx({ amount: 1_500 })).outcome).toBe('ALLOW');
+    const medium = evaluate(sample, tx({ amount: 50_000 }));
+    expect(medium.outcome).toBe('REQUIRE_APPROVAL');
+    expect(medium.approvals).toBe(1);
+    expect(medium.ruleIndex).toBe(7);
+    const big = evaluate(sample, tx({ amount: 150_000 }));
     expect(big.outcome).toBe('REQUIRE_APPROVAL');
     expect(big.approvals).toBe(2);
-    expect(big.ruleIndex).toBe(2);
+    expect(big.ruleIndex).toBe(6);
     expect(big.checks[0].reasons.join()).toMatch(/source/);
-    expect(big.checks[1].reasons.join()).toMatch(/initiator/);
+    expect(evaluate(sample, tx({ amount: 1_000_000 })).outcome).toBe('BLOCK');
   });
 
   it('blocks by default when nothing matches', () => {
-    const r = evaluate(sample, tx({ initiator: 'Nobody' }));
+    const p = pol([{ action: 'ALLOW', initiators: ['Treasury Ops'], sources: [{ type: 'VAULT', id: 'Payments' }], destinations: [{ type: '*', id: '*' }] }]);
+    const r = evaluate(p, tx({ initiator: 'Nobody' }));
     expect(r.outcome).toBe('DEFAULT_BLOCK');
-    expect(r.checks.length).toBe(sample.rules.length);
+    expect(r.checks).toHaveLength(1);
+  });
+
+  it('catch-all block covers an initiator no other rule names', () => {
+    const r = evaluate(sample, tx({ initiator: 'Nobody' }));
+    expect(r.outcome).toBe('BLOCK');
+    expect(r.ruleIndex).toBe(13);
   });
 
   it('explicit block rule', () => {
-    const r = evaluate(sample, tx({ source: { type: 'VAULT', id: 'Cold-Storage' } }));
+    const r = evaluate(sample, tx({ initiator: 'Treasury Ops', source: { type: 'VAULT', id: 'Cold Storage' }, destination: { type: 'UNMANAGED', id: 'Vendor Payout Wallet', subType: 'EXTERNAL' } }));
     expect(r.outcome).toBe('BLOCK');
-    expect(r.ruleIndex).toBe(0);
+    expect(r.ruleIndex).toBe(13);
+    const cold = evaluate(sample, tx({ initiator: 'Treasury Ops', source: { type: 'VAULT', id: 'Cold Storage' }, destination: { type: 'VAULT', id: 'Treasury Warm' }, amount: 8_000_000 }));
+    expect(cold.outcome).toBe('REQUIRE_APPROVAL');
+    expect(cold.approvals).toBe(3);
+    expect(cold.ruleIndex).toBe(3);
   });
 
   it('respects destination address type', () => {
     const r = evaluate(sample, tx({ destination: { type: 'ONE_TIME_ADDRESS', id: '(one-time address)' }, dstAddressType: 'ONE_TIME' }));
-    expect(r.outcome).toBe('DEFAULT_BLOCK');
-    const r2 = evaluate(sample, tx({ initiator: 'Ops-Team', destination: { type: 'ONE_TIME_ADDRESS', id: '(one-time address)' }, dstAddressType: 'ONE_TIME' }));
-    expect(r2.outcome).toBe('REQUIRE_APPROVAL');
+    expect(r.outcome).toBe('BLOCK');
+    expect(r.ruleIndex).toBe(2);
   });
 
   it('amount bounds are inclusive and V2 max is respected', () => {
@@ -122,12 +160,12 @@ describe('evaluator', () => {
     expect(evaluate(p, tx({ amount: 9.99 })).outcome).toBe('DEFAULT_BLOCK');
   });
 
-  it('V2 EXTERNAL / INTERNAL category types', () => {
-    expect(evaluate(sampleV2, tx({ initiator: 'Ops-Team', amount: 50 })).outcome).toBe('ALLOW');
-    expect(evaluate(sampleV2, tx({ initiator: 'Ops-Team', amount: 10_000 })).outcome).toBe('REQUIRE_APPROVAL');
-    const internal = evaluate(sampleV2, tx({ initiator: 'x', destination: { type: 'VAULT', id: 'B' } }));
-    expect(internal.outcome).toBe('ALLOW');
-    expect(internal.notes.join()).toMatch(/velocity/i);
+  it('V2 EXTERNAL category types', () => {
+    expect(evaluate(sampleV2, tx({ amount: 50 })).outcome).toBe('ALLOW');
+    expect(evaluate(sampleV2, tx({ amount: 25_000 })).outcome).toBe('REQUIRE_APPROVAL');
+    expect(evaluate(sampleV2, tx({ amount: 25_000 })).approvals).toBe(1);
+    expect(evaluate(sampleV2, tx({ amount: 100_000 })).approvals).toBe(2);
+    expect(evaluate(sampleV2, tx({ destination: { type: 'VAULT', id: 'Treasury Warm' } })).outcome).toBe('DEFAULT_BLOCK');
   });
 
   it('does not simulate non-transfer transactions', () => {
@@ -135,7 +173,7 @@ describe('evaluator', () => {
   });
 
   it('asset matching is case-insensitive', () => {
-    const r = evaluate(sample, tx({ initiator: 'Ops-Team', source: { type: 'VAULT', id: 'Gas-Station' }, destination: { type: 'VAULT', id: 'X' }, asset: 'eth' }));
+    const r = evaluate(sample, tx({ asset: 'btc', amount: 100 }));
     expect(r.outcome).toBe('ALLOW');
   });
 });
@@ -143,16 +181,19 @@ describe('evaluator', () => {
 describe('bulk scenarios', () => {
   it('runs the scenario template with expectations', () => {
     const rows = runBulk(sample, parseScenarioCsv(readFileSync(new URL('../../public/scenarios-template.csv', import.meta.url), 'utf8')));
-    expect(rows).toHaveLength(7);
+    expect(rows).toHaveLength(8);
     const by = Object.fromEntries(rows.map((r) => [r.id, r]));
     expect(by.T1.pass).toBe(true);
+    expect(by.T2.outcome).toBe('APPROVAL:2');
     expect(by.T2.pass).toBe(true);
     expect(by.T3.pass).toBe(true);
-    expect(by.T4.outcome).toBe('APPROVAL:2'); // rule 6 shadows the 500k rule
-    expect(by.T4.pass).toBe(false);
-    expect(by.T5.pass).toBe(false);
-    expect(by.T6.pass).toBe(false);
+    expect(by.T4.outcome).toBe('APPROVAL:2');
+    expect(by.T4.pass).toBe(true);
+    expect(by.T5.pass).toBe(true);
+    expect(by.T6.pass).toBe(true);
     expect(by.T7.outcome).toBe('NOT_SIMULATED');
+    expect(by.T8.outcome).toBe('ALLOW');
+    expect(by.T8.pass).toBe(false);
   });
 });
 
@@ -160,29 +201,32 @@ describe('gap finder', () => {
   const report = findGaps(sample);
   const cats = (c: string) => report.findings.filter((f) => f.category === c);
 
-  it('generates scenarios from the policy domain', () => {
+  it('generates scenarios from the policy domain, including an asset the policy never names', () => {
     const d = buildDomain(sample);
-    expect(d.initiators).toContain('(unknown initiator)');
-    expect(d.assets).toContain('UNLISTED_ASSET');
-    expect(d.amounts).toEqual(expect.arrayContaining([0, 49_999, 50_000, 50_001, 250_000, 500_001]));
+    expect(d.initiators).toEqual(expect.arrayContaining(['Treasury Ops', 'Trading Desk', 'Finance Approvers', 'API: Payments Service', 'API: Market Maker Bot', '(unknown initiator)']));
+    expect(d.assets).toEqual(expect.arrayContaining([...ASSETS, 'UNLISTED_ASSET']));
+    expect(d.assets.filter((a) => a !== 'UNLISTED_ASSET').sort()).toEqual([...ASSETS].sort());
+    expect(d.sources.map((s) => s.id)).toEqual(expect.arrayContaining(['Treasury Hot', 'Treasury Warm', 'Cold Storage', 'Trading', 'Client Omnibus', 'Payments', 'Quarantine/Incoming', 'Exchange A', 'Exchange B']));
+    expect(d.amounts).toEqual(expect.arrayContaining([0, 999, 1_000, 1_001, 24_999, 25_000, 25_001, 100_000, 1_000_000, 5_000_000]));
     expect(scenarioCount(d)).toBeGreaterThan(1000);
     expect(report.scenarioCount).toBeGreaterThan(1000);
     expect(report.truncated).toBe(false);
   });
 
-  it('finds the shadowed 500k rule', () => {
+  it('finds the shadowed cold-storage cap', () => {
     const s = cats('Shadowed rule');
-    expect(s.map((f) => f.ruleIndexes[0])).toContain(7);
-    expect(s.find((f) => f.ruleIndexes[0] === 7)!.ruleIndexes).toContain(5);
+    expect(s.map((f) => f.ruleIndexes[0])).toContain(4);
+    expect(s.find((f) => f.ruleIndexes[0] === 4)!.ruleIndexes).toContain(3);
   });
 
-  it('flags unknown initiator, unlimited allows, quarantine path, single approver and wildcard asset', () => {
-    expect(cats('Unknown initiator').some((f) => f.severity === 'critical' && f.ruleIndexes[0] === 11)).toBe(true);
-    expect(cats('Unlimited amount').map((f) => f.ruleIndexes[0])).toEqual(expect.arrayContaining([8, 9, 10]));
-    expect(cats('Quarantine / cold vault').some((f) => f.title.includes('Quarantine-Vault'))).toBe(true);
-    expect(cats('Single approver').map((f) => f.ruleIndexes[0])).toContain(4);
-    expect(cats('Not simulated')).toHaveLength(2);
-    expect(cats('Uncovered route').length).toBeGreaterThan(0);
+  it('flags the deliberate demo weaknesses and still probes an unlisted asset', () => {
+    expect(cats('Unlimited amount').map((f) => f.ruleIndexes[0])).toContain(9);
+    expect(cats('Quarantine / cold vault').some((f) => f.title.includes('Quarantine/Incoming'))).toBe(true);
+    expect(cats('Single approver').map((f) => f.ruleIndexes[0])).toContain(7);
+    expect(cats('Unknown initiator')).toHaveLength(0);
+    expect(cats('One-time address')).toHaveLength(0);
+    expect(cats('Not simulated')).toHaveLength(0);
+    expect(report.domain.assets).toContain('UNLISTED_ASSET');
   });
 
   it('every scenario finding has a replayable example that reproduces the outcome', () => {
@@ -219,5 +263,41 @@ describe('gap finder', () => {
     const r = findGaps(pol(rules));
     expect(r.scenarioCount).toBeGreaterThan(50_000);
     expect(r.durationMs).toBeLessThan(10_000);
+  });
+});
+
+describe('asset combo source list', () => {
+  it('lists policy assets first and common ids that the policy does not already name', () => {
+    const groups = assetChoices(['eth', 'USDT_ERC20', 'UNLISTED_ASSET', '*', 'eth']);
+    expect(groups.map((g) => g.label)).toEqual(['In your policy', 'Common assets']);
+    expect(groups[0].assets).toEqual(['eth', 'USDT_ERC20']);
+    expect(groups[1].assets).not.toContain('USDT_ERC20');
+    expect(groups[1].assets).not.toContain('ETH');
+    expect(groups[1].assets).toContain('BTC');
+    expect(groups[1].assets).toContain('DOGE');
+    expect(groups[1].assets).toContain('BASECHAIN_ETH');
+    expect(COMMON_ASSETS.length).toBeGreaterThanOrEqual(25);
+    const demo = assetChoices(buildDomain(sample).assets);
+    expect(demo[0].assets).toEqual(ASSETS);
+    expect(demo[1].assets).toContain('USDT_TRX');
+    expect(demo[1].assets).not.toContain('BTC');
+  });
+});
+
+describe('word list to sensitive regex', () => {
+  it('matches vault names case-insensitively and escapes regex metacharacters', () => {
+    const re = new RegExp(wordsToSensitivePattern('quarantine, cold, deep storage, a.b'), 'i');
+    expect(re.test('Quarantine/Incoming')).toBe(true);
+    expect(re.test('Cold Storage')).toBe(true);
+    expect(re.test('deep-storage')).toBe(true);
+    expect(re.test('deep storage')).toBe(true);
+    expect(re.test('Treasury Hot')).toBe(false);
+    expect(re.test('a.b')).toBe(true);
+    expect(re.test('axb')).toBe(false);
+    expect(wordsToSensitivePattern('  ,  ')).toBe('');
+    const defaults = new RegExp(DEFAULT_SENSITIVE, 'i');
+    expect(defaults.test('Quarantine/Incoming')).toBe(true);
+    expect(defaults.test('Cold Storage')).toBe(true);
+    expect(defaults.test('Treasury Warm')).toBe(false);
   });
 });
