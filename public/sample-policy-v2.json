@@ -1,0 +1,30 @@
+{
+  "x-note": "Made-up Policy Editor V2 example for the TAP Policy Simulator. All names and amounts are fictional.",
+  "policy": {
+    "rules": [
+      { "name": "Large withdrawals need 2 approvals", "id": "rule_1", "policyEngineVersion": "v2", "type": "TRANSFER",
+        "initiator": { "groups": ["Ops-Team"], "operator": "INCLUDES" },
+        "asset": { "nftTransfer": false, "assetTypes": ["BTC", "ETH"], "operator": "INCLUDES" },
+        "source": { "ids": [{ "type": "VAULT", "id": "Hot-Wallet" }], "operator": "INCLUDES" },
+        "destination": { "type": ["EXTERNAL"], "operator": "INCLUDES", "addressType": "WHITELISTED" },
+        "amount": { "range": { "min": "10000" }, "currency": "USD" },
+        "verdict": { "action": "2-TIER", "approvers": { "canInitiatorApprove": false, "operator": "AND", "approvalGroups": [{ "threshold": 2, "groups": ["Security-Officers"] }] } } },
+      { "name": "Small withdrawals", "id": "rule_2", "policyEngineVersion": "v2", "type": "TRANSFER",
+        "initiator": { "groups": ["Ops-Team"], "operator": "INCLUDES" },
+        "asset": { "nftTransfer": false, "assetTypes": ["BTC", "ETH"], "operator": "INCLUDES" },
+        "source": { "ids": [{ "type": "VAULT", "id": "Hot-Wallet" }], "operator": "INCLUDES" },
+        "destination": { "type": ["EXTERNAL"], "operator": "INCLUDES", "addressType": "WHITELISTED" },
+        "amount": { "range": { "min": "0", "max": "9999.99" }, "currency": "USD" },
+        "verdict": { "action": "ALLOW" } },
+      { "name": "Internal rebalancing", "id": "rule_3", "policyEngineVersion": "v2", "type": "TRANSFER",
+        "initiator": "*",
+        "asset": { "nftTransfer": false, "operator": "INCLUDES" },
+        "source": { "type": ["VAULT"], "operator": "INCLUDES" },
+        "destination": { "type": ["VAULT"], "operator": "INCLUDES", "addressType": "*" },
+        "amount": { "range": { "min": "0" }, "currency": "USD" },
+        "amountOverTime": { "range": { "min": "1000000" }, "currency": "USD", "timePeriod": { "seconds": "86400", "initiator": "PER_SINGLE_MATCH", "source": "PER_SINGLE_MATCH", "destination": "PER_SINGLE_MATCH" } },
+        "verdict": { "action": "ALLOW" } }
+    ]
+  },
+  "validation": { "status": "OK", "checkResult": { "errors": 0, "results": [] } }
+}
